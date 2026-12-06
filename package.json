@@ -22,6 +22,9 @@
     "@axelon/server": "^0.1.0",
     "@axelon/shared": "^0.1.0"
   },
+  "overrides": {
+    "typescript": "^5.9.3"
+  },
   "engines": {
     "node": ">=22"
   }
