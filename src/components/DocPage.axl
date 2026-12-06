@@ -1,0 +1,56 @@
+<script>
+import { state, watch } from '@axelon/core'
+import DocsSidebar from './DocsSidebar.axl'
+import DocsToc from './DocsToc.axl'
+import Icon from './Icon.axl'
+import { useI18n } from '../i18n.js'
+
+const { m, href } = useI18n()
+
+const props = defineProps({ data: undefined })
+const sideOpen = state(false)
+const entering = state(true)
+
+function toggleSide() {
+  sideOpen.value = !sideOpen.value
+}
+
+// replay the page-in animation on every docs navigation
+watch(() => props.data.doc.href, () => {
+  sideOpen.value = false
+  entering.value = false
+  requestAnimationFrame(() => { entering.value = true })
+})
+</script>
+
+<template>
+  <div class="docs-mobile-bar">
+    <button type="button" on:click="toggleSide" :aria-expanded="sideOpen.value"><Icon :name="sideOpen.value ? 'x' : 'menu'" :size="16" />{{ m.docs.menu }}</button>
+    <Icon name="chevron-right" :size="14" />
+    <span class="here">{{ props.data.doc.title }}</span>
+  </div>
+  <div class="docs">
+    <DocsSidebar :nav="props.data.nav" :current="props.data.doc.href" :open="sideOpen.value" />
+    <main class="docs-main">
+      <article class="docs-article" class:enter="entering.value">
+        <nav class="crumbs" :aria-label="m.docs.where">
+          <a :href="href('/docs')">{{ m.docs.docs }}</a><Icon name="chevron-right" :size="13" /><span>{{ props.data.doc.section }}</span>
+        </nav>
+        <h1>{{ props.data.doc.title }}</h1>
+        <if condition="props.data.doc.description"><p class="desc">{{ props.data.doc.description }}</p></if>
+        <if condition="props.data.doc.fallback"><p class="notice">{{ m.docs.untranslated }}</p></if>
+        <hr class="top" />
+        <div class="prose" :lang="props.data.doc.fallback ? 'uz' : undefined" unsafe:html="props.data.doc.html"></div>
+        <nav class="pager" :aria-label="m.docs.pages">
+          <if condition="props.data.doc.prev"><a :href="props.data.doc.prev?.href" class="prev"><small>{{ m.docs.prev }}</small><span>{{ props.data.doc.prev?.title }}</span></a></if>
+          <if condition="props.data.doc.next"><a :href="props.data.doc.next?.href" class="next"><small>{{ m.docs.next }}</small><span>{{ props.data.doc.next?.title }}</span></a></if>
+        </nav>
+        <div class="docs-meta">
+          <span>{{ m.docs.source }}: <code>{{ props.data.doc.source }}</code></span>
+          <span>{{ m.docs.fix }}</span>
+        </div>
+      </article>
+    </main>
+    <DocsToc :items="props.data.doc.toc" :source="props.data.doc.source" />
+  </div>
+</template>

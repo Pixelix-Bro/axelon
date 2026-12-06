@@ -1,0 +1,13 @@
+<script>
+import { computed } from '@axelon/core'
+import { ICONS } from './icons.js'
+
+const props = defineProps({ name: undefined, size: 18 })
+const paths = computed(() => ICONS[props.name] ?? [])
+</script>
+
+<template>
+  <svg class="icon" :width="props.size" :height="props.size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <for each="d, i in paths.value" key="i"><path :d="d" /></for>
+  </svg>
+</template>

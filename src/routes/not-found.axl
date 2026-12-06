@@ -1,0 +1,23 @@
+<script>
+import { useHead } from '@axelon/core'
+import { useI18n } from '../i18n.js'
+import Icon from '../components/Icon.axl'
+import Logo from '../components/Logo.axl'
+
+const { m, href } = useI18n()
+useHead({ title: m.notFound.title, noindex: true })
+</script>
+
+<template>
+  <section class="nf">
+    <div>
+      <Logo :size="64" />
+      <p class="code grad">404</p>
+      <p>{{ m.notFound.text }}</p>
+      <div class="ctas">
+        <a :href="href('/docs')" class="btn btn-primary">{{ m.notFound.docs }}<Icon name="arrow-right" :size="16" /></a>
+        <a :href="href('/')" class="btn btn-ghost">{{ m.notFound.home }}</a>
+      </div>
+    </div>
+  </section>
+</template>

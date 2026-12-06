@@ -1,0 +1,186 @@
+<script>
+import { state, computed, ref, tick, onMount, onDestroy } from '@axelon/core'
+import Icon from './Icon.axl'
+import { useI18n } from '../i18n.js'
+
+const { locale, m } = useI18n()
+
+// Search over /search-index.json (written at build time from the docs). Opens with Ctrl/⌘+K, "/" or the header button
+// (window event "axelon:search"). Arrow keys move, Enter opens, Esc closes.
+
+const open = state(false)
+const query = state('')
+const selected = state(0)
+const index = state(null)
+const failed = state(false)
+const input = ref()
+const list = ref()
+
+const norm = (s) => s.toLowerCase().replace(/[ʻʼ'’`‘]/g, '').replace(/\s+/g, ' ')
+
+function marks(text, words) {
+  const n = norm(text)
+  if (n.length !== text.length || words.length === 0) return [{ text, mark: false }]
+  const ranges = []
+  for (const w of words) {
+    let at = n.indexOf(w)
+    while (at !== -1 && ranges.length < 12) { ranges.push([at, at + w.length]); at = n.indexOf(w, at + w.length) }
+  }
+  ranges.sort((a, b) => a[0] - b[0])
+  const out = []
+  let pos = 0
+  for (const [a, b] of ranges) {
+    if (a < pos) continue
+    if (a > pos) out.push({ text: text.slice(pos, a), mark: false })
+    out.push({ text: text.slice(a, b), mark: true })
+    pos = b
+  }
+  if (pos < text.length) out.push({ text: text.slice(pos), mark: false })
+  return out
+}
+
+function excerpt(text, word) {
+  const at = norm(text).indexOf(word)
+  if (at === -1 || norm(text).length !== text.length) return text.slice(0, 150)
+  const start = Math.max(0, at - 50)
+  return (start > 0 ? '…' : '') + text.slice(start, start + 160) + (start + 160 < text.length ? '…' : '')
+}
+
+const results = computed(() => {
+  const data = index.value
+  const q = norm(query.value.trim())
+  if (data === null) return []
+  if (q === '') {
+    return data.slice(0, 8).map((e, i) => ({ id: `r${i}`, title: e.t, crumb: e.s, href: e.u, section: e.s, snippet: [{ text: e.d, mark: false }], kind: 'file', score: 0 }))
+  }
+  const words = q.split(' ').filter(w => w.length > 0)
+  const hits = []
+  for (const e of data) {
+    const title = norm(e.t)
+    const all = words.every(w => title.includes(w) || norm(e.d).includes(w) || e.h.some(h => norm(h[0]).includes(w) || norm(h[2]).includes(w)))
+    if (!all) continue
+    let pageScore = 0
+    for (const w of words) pageScore += title.startsWith(w) ? 40 : title.includes(w) ? 25 : norm(e.d).includes(w) ? 8 : 0
+    if (pageScore > 0) hits.push({ id: '', title: e.t, crumb: e.s, href: e.u, section: e.s, snippet: marks(e.d, words), kind: 'file', score: pageScore + 5 })
+    for (const [heading, id, text] of e.h) {
+      const nh = norm(heading)
+      const nt = norm(text)
+      let score = 0
+      for (const w of words) score += nh.includes(w) ? 18 : nt.includes(w) ? 4 : 0
+      if (score === 0) continue
+      const firstInText = words.find(w => nt.includes(w)) ?? words[0]
+      hits.push({ id: '', title: heading, crumb: `${e.s} › ${e.t}`, href: `${e.u}#${id}`, section: e.s, snippet: marks(excerpt(text, firstInText), words), kind: 'hash', score })
+    }
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, 14).map((h, i) => ({ ...h, id: `r${i}` }))
+})
+
+async function load() {
+  if (index.value !== null) return
+  try {
+    const res = await fetch(`/search-index.${locale}.json`)
+    if (!res.ok) throw new Error(String(res.status))
+    index.value = (await res.json())
+  } catch {
+    failed.value = true
+  }
+}
+
+async function show() {
+  open.value = true
+  selected.value = 0
+  document.documentElement.style.overflow = 'hidden'
+  void load()
+  await tick()
+  input.value?.focus()
+  input.value?.select()
+}
+
+function close() {
+  open.value = false
+  document.documentElement.style.overflow = ''
+}
+
+function onInput() {
+  selected.value = 0
+}
+
+async function move(step) {
+  const n = results.value.length
+  if (n === 0) return
+  selected.value = (selected.value + step + n) % n
+  await tick()
+  list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+}
+
+function go() {
+  const hit = results.value[selected.value]
+  if (hit === undefined) return
+  const a = document.getElementById(`sr-${hit.id}`)
+  close()
+  a?.click()
+}
+
+function hover(i) {
+  selected.value = i
+}
+
+function backdrop(e) {
+  if (e.target === e.currentTarget) close()
+}
+
+const onKey = (e) => {
+  const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+  if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (open.value) close(); else void show() }
+  else if (e.key === '/' && !typing && !open.value) { e.preventDefault(); void show() }
+}
+const onOpen = () => void show()
+
+onMount(() => {
+  addEventListener('keydown', onKey)
+  addEventListener('axelon:search', onOpen)
+})
+onDestroy(() => {
+  removeEventListener('keydown', onKey)
+  removeEventListener('axelon:search', onOpen)
+})
+</script>
+
+<template>
+  <if condition="open.value">
+    <div class="search-overlay" on:click="backdrop" on:keydown.esc="close">
+      <div class="search-box" role="dialog" aria-modal="true" :aria-label="m.search.dialog">
+        <div class="search-input">
+          <Icon name="search" :size="20" />
+          <input ref="input" type="search" :placeholder="m.search.placeholder" autocomplete="off" spellcheck="false" :aria-label="m.search.query" aria-controls="search-list" bind:value="query.value" on:input="onInput" on:keydown.down.prevent="move(1)" on:keydown.up.prevent="move(-1)" on:keydown.enter.prevent="go" />
+          <kbd>Esc</kbd>
+        </div>
+        <div class="search-results" id="search-list" ref="list" role="listbox">
+          <if condition="failed.value">
+            <p class="search-empty">{{ m.search.failed }}</p>
+            <else-if condition="index.value === null"><p class="search-empty"><span class="spinner"></span> {{ m.search.loading }}</p></else-if>
+            <else-if condition="results.value.length === 0"><p class="search-empty">"{{ query.value }}" {{ m.search.none }}</p></else-if>
+            <else>
+              <if condition="query.value.trim() === ''"><p class="grp">{{ m.search.suggested }}</p></if>
+              <for each="hit, i in results.value" key="hit.id">
+                <a :id="'sr-' + hit.id" :href="hit.href" role="option" :aria-selected="i === selected.value" on:click="close" on:mousemove="hover(i)">
+                  <span class="ri"><Icon :name="hit.kind" /></span>
+                  <span>
+                    <span class="rt">{{ hit.title }}</span>
+                    <span class="rs"><for each="part, k in hit.snippet" key="k"><if condition="part.mark"><mark>{{ part.text }}</mark><else>{{ part.text }}</else></if></for></span>
+                    <span class="rc">{{ hit.crumb }}</span>
+                  </span>
+                </a>
+              </for>
+            </else>
+          </if>
+        </div>
+        <div class="search-foot">
+          <span><kbd>↑</kbd><kbd>↓</kbd> {{ m.search.move }}</span>
+          <span><kbd>↵</kbd> {{ m.search.open }}</span>
+          <span><kbd>Esc</kbd> {{ m.search.close }}</span>
+        </div>
+      </div>
+    </div>
+  </if>
+</template>

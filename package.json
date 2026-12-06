@@ -1,0 +1,28 @@
+{
+  "name": "axelon-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/run.js dev",
+    "build": "node scripts/run.js build",
+    "start": "node scripts/run.js start",
+    "export": "node scripts/run.js export dist",
+    "format": "node scripts/run.js format",
+    "doctor": "node scripts/run.js doctor",
+    "content": "node scripts/content.js",
+    "diagrams": "node scripts/diagrams.js",
+    "check": "node scripts/check-docs.js"
+  },
+  "dependencies": {
+    "@axelon/cli": "^0.1.0",
+    "@axelon/core": "^0.1.0",
+    "@axelon/pulse": "^0.1.0",
+    "@axelon/runtime": "^0.1.0",
+    "@axelon/server": "^0.1.0",
+    "@axelon/shared": "^0.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

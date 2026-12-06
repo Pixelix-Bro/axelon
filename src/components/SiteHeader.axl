@@ -1,0 +1,123 @@
+<script>
+import { state, onMount, onDestroy } from '@axelon/core'
+import { useI18n, LOCALES, LOCALE_NAMES, localeHref, splitPath } from '../i18n.js'
+import Icon from './Icon.axl'
+import Logo from './Logo.axl'
+
+const { locale, m, href } = useI18n()
+const LINKS = [
+  { to: '/docs', label: m.nav.docs, match: '/docs' },
+  { to: '/docs/tutorial', label: m.nav.learn, match: '/docs/tutorial' },
+  { to: '/docs/examples', label: m.nav.examples, match: '/docs/examples' },
+  { to: '/docs/reference/api', label: m.nav.reference, match: '/docs/reference' },
+]
+const SPECIAL = ['/docs/tutorial', '/docs/examples', '/docs/reference']
+const LANGS = LOCALES.map(l => ({ code: l, name: LOCALE_NAMES[l] }))
+
+const path = state('')
+const theme = state('dark')
+const menu = state(false)
+const onHero = state(false)
+
+function current(match) {
+  const p = path.value
+  if (match === '/docs') return p.startsWith('/docs') && !SPECIAL.some(s => p.startsWith(s)) ? 'page' : undefined
+  return p.startsWith(match) ? 'page' : undefined
+}
+
+function openSearch() {
+  menu.value = false
+  dispatchEvent(new CustomEvent('axelon:search'))
+}
+
+function toggleTheme() {
+  const next = theme.value === 'dark' ? 'light' : 'dark'
+  const root = document.documentElement
+  root.classList.add('no-motion')
+  root.dataset['theme'] = next
+  theme.value = next
+  try { localStorage.setItem('theme', next) } catch { /* private mode */ }
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('no-motion')))
+}
+
+function toggleMenu() {
+  menu.value = !menu.value
+}
+
+// switching language loads the same page in the other language (a full load: every text on the page changes)
+function changeLanguage(e) {
+  const next = (e.target).value
+  try { localStorage.setItem('lang', next) } catch { /* private mode */ }
+  location.assign(localeHref(next, splitPath(location.pathname).path) + location.hash)
+}
+
+function measureHero() {
+  const hero = document.querySelector('.hx')
+  onHero.value = hero !== null && scrollY < hero.offsetHeight - innerHeight * 0.9
+}
+
+const sync = () => {
+  const parts = splitPath(location.pathname)
+  if (parts.locale !== locale) { location.reload(); return }
+  path.value = parts.path
+  document.documentElement.dataset['page'] = parts.path.startsWith('/docs') ? 'docs' : 'home'
+  menu.value = false
+  measureHero()
+}
+const onScroll = () => measureHero()
+
+onMount(() => {
+  sync()
+  theme.value = document.documentElement.dataset['theme'] === 'light' ? 'light' : 'dark'
+  addEventListener('axelon:navigate', sync)
+  addEventListener('popstate', sync)
+  addEventListener('scroll', onScroll, { passive: true })
+})
+onDestroy(() => {
+  removeEventListener('axelon:navigate', sync)
+  removeEventListener('popstate', sync)
+  removeEventListener('scroll', onScroll)
+})
+</script>
+
+<template>
+  <header class="site-header" class:on-hero="onHero.value && !menu.value">
+    <div class="bar">
+      <a :href="href('/')" class="brand" :aria-label="m.header.home"><Logo />Axelon<span class="ver">0.1</span></a>
+      <nav class="main-nav" :aria-label="m.header.main">
+        <for each="link in LINKS" key="link.to">
+          <a :href="href(link.to)" :aria-current="current(link.match)">{{ link.label }}</a>
+        </for>
+      </nav>
+      <div class="header-end">
+        <button type="button" class="search-btn" on:click="openSearch" :aria-label="m.header.searchLabel">
+          <Icon name="search" :size="16" />
+          <span class="label">{{ m.header.search }}</span>
+          <span class="kbds"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+        </button>
+        <label class="lang-switch">
+          <span class="sr-only">{{ m.header.language }}</span>
+          <select on:change="changeLanguage" :value="locale">
+            <for each="l in LANGS" key="l.code"><option :value="l.code" :selected="l.code === locale">{{ l.code.toUpperCase() }}</option></for>
+          </select>
+        </label>
+        <button type="button" class="icon-btn" on:click="toggleTheme" :aria-label="theme.value === 'dark' ? m.header.toLight : m.header.toDark" :title="theme.value === 'dark' ? m.header.toLight : m.header.toDark">
+          <if condition="theme.value === 'dark'"><Icon name="sun" /><else><Icon name="moon" /></else></if>
+        </button>
+        <button type="button" class="icon-btn menu-btn" on:click="toggleMenu" :aria-expanded="menu.value" aria-controls="mobile-menu" :aria-label="m.header.menu">
+          <if condition="menu.value"><Icon name="x" /><else><Icon name="menu" /></else></if>
+        </button>
+      </div>
+    </div>
+  </header>
+  <if condition="menu.value">
+    <nav id="mobile-menu" class="mobile-menu" :aria-label="m.header.mobileMenu">
+      <for each="link in LINKS" key="link.to"><a :href="href(link.to)">{{ link.label }}</a></for>
+      <a :href="href('/docs/installation')">{{ m.nav.install }}</a>
+      <a :href="href('/docs/syntax/anatomy')">{{ m.nav.syntax }}</a>
+      <div class="mobile-langs">
+        <for each="l in LANGS" key="l.code"><a :href="localeHref(l.code, path.value || '/')" :aria-current="l.code === locale ? 'true' : undefined">{{ l.name }}</a></for>
+      </div>
+    </nav>
+  </if>
+</template>

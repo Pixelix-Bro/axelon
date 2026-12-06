@@ -1,0 +1,17 @@
+<script>
+import { getDoc, getNav } from '../../../server/docs.js'
+import { isLocale, DEFAULT_LOCALE } from '../../../locales.js'
+import DocPage from '../../../components/DocPage.axl'
+
+export function load({ params }) {
+  const locale = isLocale(params['lang']) ? params['lang'] : DEFAULT_LOCALE
+  const doc = getDoc(locale, '')
+  return { title: doc.title, description: doc.description, doc, nav: getNav(locale) }
+}
+
+const props = defineProps({ data: undefined })
+</script>
+
+<template>
+  <DocPage :data="props.data" />
+</template>

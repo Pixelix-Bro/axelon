@@ -1,0 +1,7 @@
+node_modules
+.axelon
+.env
+.env.*.local
+.vercel
+dist
+release

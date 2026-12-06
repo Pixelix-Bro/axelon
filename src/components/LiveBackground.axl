@@ -1,0 +1,82 @@
+<script>
+import { ref, onMount, onDestroy } from '@axelon/core'
+
+// Site-wide live background: red light trails racing across a dark field, two slow red glows and film grain.
+// Drawn on a small canvas (half resolution, scaled up by CSS — the soft look is intended), ~0.3 ms per frame.
+// Stops when the tab is hidden, draws one still frame with prefers-reduced-motion.
+const canvas = ref()
+let raf = 0
+let stop = () => {}
+
+onMount(() => {
+  const el = canvas.value
+  const g = el?.getContext('2d', { alpha: true })
+  if (!el || !g) return
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const SCALE = 0.5
+  let w = 0, h = 0
+  const trails = []
+  const make = (fresh) => ({
+    x: fresh ? Math.random() * w : -Math.random() * w * 0.6,
+    y: Math.pow(Math.random(), 1.4) * h,
+    len: 40 + Math.random() * 220,
+    speed: 0.6 + Math.random() * 3.4,
+    width: Math.random() < 0.18 ? 2 : 1,
+    alpha: 0.12 + Math.random() * 0.5,
+    white: Math.random() < 0.12,
+  })
+  const resize = () => {
+    w = Math.max(1, Math.round(innerWidth * SCALE))
+    h = Math.max(1, Math.round(innerHeight * SCALE))
+    el.width = w
+    el.height = h
+    trails.length = 0
+    const n = Math.round(Math.min(70, (w * h) / 5200))
+    for (let i = 0; i < n; i++) trails.push(make(true))
+  }
+  resize()
+  let last = performance.now()
+  const draw = (now) => {
+    const dt = Math.min(48, now - last) / 16.7
+    last = now
+    g.clearRect(0, 0, w, h)
+    g.globalCompositeOperation = 'lighter'
+    for (const t of trails) {
+      t.x += t.speed * dt * (reduced ? 0 : 1)
+      if (t.x - t.len > w) Object.assign(t, make(false))
+      const grad = g.createLinearGradient(t.x - t.len, 0, t.x, 0)
+      const col = t.white ? '255,235,230' : '255,45,32'
+      grad.addColorStop(0, `rgba(${col},0)`)
+      grad.addColorStop(1, `rgba(${col},${t.alpha})`)
+      g.fillStyle = grad
+      g.fillRect(t.x - t.len, t.y, t.len, t.width)
+      // bright head
+      g.fillStyle = `rgba(${col},${Math.min(1, t.alpha + 0.3)})`
+      g.fillRect(t.x - 2, t.y - 0.5, 2, t.width + 1)
+    }
+    g.globalCompositeOperation = 'source-over'
+    if (!reduced && !document.hidden) raf = requestAnimationFrame(draw)
+    else raf = 0
+  }
+  const onVis = () => { if (!document.hidden && raf === 0 && !reduced) { last = performance.now(); raf = requestAnimationFrame(draw) } }
+  addEventListener('resize', resize, { passive: true })
+  document.addEventListener('visibilitychange', onVis)
+  raf = requestAnimationFrame(draw)
+  stop = () => {
+    cancelAnimationFrame(raf)
+    removeEventListener('resize', resize)
+    document.removeEventListener('visibilitychange', onVis)
+  }
+})
+onDestroy(() => stop())
+</script>
+
+<template>
+  <div class="live-bg" aria-hidden="true">
+    <i class="lb-glow lb-a"></i>
+    <i class="lb-glow lb-b"></i>
+    <canvas ref="canvas" class="lb-canvas"></canvas>
+    <i class="lb-grid"></i>
+    <i class="lb-grain"></i>
+  </div>
+</template>

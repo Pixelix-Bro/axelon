@@ -1,0 +1,24 @@
+<script>
+import { HttpError } from '@axelon/server'
+import { getDoc, getNav, allPaths } from '../../../../server/docs.js'
+import { isLocale, DEFAULT_LOCALE } from '../../../../locales.js'
+import DocPage from '../../../../components/DocPage.axl'
+
+// every docs page is pre-rendered for every language (render "ssg"); entries() lists the paths, the framework adds the languages
+export function entries() {
+  return allPaths().filter(p => p !== '').map(path => ({ path }))
+}
+
+export function load({ params }) {
+  const locale = isLocale(params['lang']) ? params['lang'] : DEFAULT_LOCALE
+  const doc = getDoc(locale, params['path'] ?? '')
+  if (doc === null) throw new HttpError(404, 'Not found')
+  return { title: doc.title, description: doc.description, doc, nav: getNav(locale) }
+}
+
+const props = defineProps({ data: undefined })
+</script>
+
+<template>
+  <DocPage :data="props.data" />
+</template>

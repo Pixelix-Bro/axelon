@@ -1,0 +1,62 @@
+<script>
+import { state, onMount, onDestroy, watch, tick } from '@axelon/core'
+import Icon from './Icon.axl'
+import { useI18n } from '../i18n.js'
+
+const { m } = useI18n()
+
+const props = defineProps({ items: undefined, source: undefined })
+const active = state('')
+
+let frame = 0
+function measure() {
+  frame = 0
+  let current = ''
+  for (const item of props.items) {
+    const el = document.getElementById(item.id)
+    if (el === null) continue
+    if (el.getBoundingClientRect().top <= 140) current = item.id
+    else break
+  }
+  if (current === '' && props.items.length > 0 && scrollY < 80) current = ''
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && props.items.length > 0) current = props.items[props.items.length - 1].id
+  active.value = current
+}
+const onScroll = () => { if (frame === 0) frame = requestAnimationFrame(measure) }
+
+function cls(item) {
+  return item.level === 3 ? 'l3' : 'l2'
+}
+
+function toTop() {
+  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+}
+
+watch(() => props.items, async () => { await tick(); measure() })
+
+onMount(() => {
+  addEventListener('scroll', onScroll, { passive: true })
+  measure()
+})
+onDestroy(() => {
+  removeEventListener('scroll', onScroll)
+  if (frame !== 0) cancelAnimationFrame(frame)
+})
+</script>
+
+<template>
+  <aside class="docs-toc" :aria-label="m.docs.onPage">
+    <if condition="props.items.length > 0">
+      <h2><Icon name="list-tree" :size="14" />{{ m.docs.onPage }}</h2>
+      <ul>
+        <for each="item in props.items" key="item.id">
+          <li :class="cls(item)"><a :href="'#' + item.id" class:active="active.value === item.id">{{ item.text }}</a></li>
+        </for>
+      </ul>
+    </if>
+    <div class="toc-extra">
+      <button type="button" on:click="toTop"><Icon name="arrow-up" />{{ m.docs.top }}</button>
+      <span class="sr-only">{{ props.source }}</span>
+    </div>
+  </aside>
+</template>

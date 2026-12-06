@@ -1,0 +1,65 @@
+<script>
+import { state, ref, watch, onMount, tick } from '@axelon/core'
+import Icon from './Icon.axl'
+import { useI18n } from '../i18n.js'
+
+const { m } = useI18n()
+
+const props = defineProps({ nav: undefined, current: undefined, open: undefined })
+
+const groupOf = (href) => props.nav.find(s => s.items.some(i => i.href === href))?.title ?? ''
+const expanded = state([props.nav[0]?.title ?? '', groupOf(props.current)])
+const side = ref()
+
+function isOpen(title) {
+  return expanded.value.includes(title)
+}
+
+function toggle(title) {
+  expanded.value = isOpen(title) ? expanded.value.filter(t => t !== title) : [...expanded.value, title]
+}
+
+function currentAttr(href) {
+  return href === props.current ? 'page' : undefined
+}
+
+async function reveal() {
+  await tick()
+  const a = side.value?.querySelector('[aria-current="page"]')
+  const box = side.value
+  if (a && box) {
+    const r = a.getBoundingClientRect()
+    const b = box.getBoundingClientRect()
+    if (r.top < b.top + 40 || r.bottom > b.bottom - 40) box.scrollTop += r.top - b.top - b.height / 3
+  }
+}
+
+watch(() => props.current, href => {
+  const g = groupOf(href)
+  if (g !== '' && !expanded.value.includes(g)) expanded.value = [...expanded.value, g]
+  void reveal()
+})
+
+onMount(() => void reveal())
+</script>
+
+<template>
+  <aside class="docs-side" ref="side" :data-open="props.open" :aria-label="m.docs.sections">
+    <nav>
+      <for each="section in props.nav" key="section.title">
+        <div class="side-group" :data-open="isOpen(section.title)">
+          <button type="button" on:click="toggle(section.title)" :aria-expanded="isOpen(section.title)">
+            <span class="gi"><Icon :name="section.icon" :size="16" /></span>
+            {{ section.title }}
+            <span class="chev"><Icon name="chevron-down" :size="14" /></span>
+          </button>
+          <ul>
+            <for each="item in section.items" key="item.href">
+              <li><a :href="item.href" :aria-current="currentAttr(item.href)">{{ item.title }}</a></li>
+            </for>
+          </ul>
+        </div>
+      </for>
+    </nav>
+  </aside>
+</template>

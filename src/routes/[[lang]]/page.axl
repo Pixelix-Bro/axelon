@@ -1,0 +1,320 @@
+<script>
+import { state, computed, ref, onMount, onDestroy, useHead } from '@axelon/core'
+import { landingCode } from '../../server/landing.js'
+import { useI18n } from '../../i18n.js'
+import Icon from '../../components/Icon.axl'
+import Logo from '../../components/Logo.axl'
+
+export function load() {
+  return { code: landingCode() }
+}
+
+const props = defineProps({ data: undefined })
+const { m, href } = useI18n()
+const h = m.home
+
+useHead({ title: m.meta.title, description: m.meta.description })
+
+// ---------------------------------------------------------------- hero: video + scroll-driven sectors
+const STAGE_LINKS = ['/docs/installation', '/docs/reactivity/state', '/docs/data/api-routes', '/docs/platforms/desktop']
+const STAGE_ICONS = ['rocket', 'bolt', 'server', 'globe']
+const TELEMETRY = [
+  { k: 'SSR', v: '~4 ms', w: 92 },
+  { k: 'JS', v: '0 KB', w: 100 },
+  { k: 'CSS', v: '4.5 KB', w: 86 },
+  { k: 'TESTS', v: '320+', w: 97 },
+]
+const stage = state(0)
+const scroller = ref()
+const stageEl = ref()
+const video = ref()
+const sector = computed(() => `S${stage.value + 1}`)
+let frame = 0
+
+function measure() {
+  frame = 0
+  const el = scroller.value
+  if (el === undefined) return
+  const r = el.getBoundingClientRect()
+  const span = Math.max(1, r.height - innerHeight)
+  const p = Math.min(1, Math.max(0, -r.top / span))
+  const next = Math.min(3, Math.floor(p * 4))
+  if (next !== stage.value) stage.value = next
+  stageEl.value?.style.setProperty('--p', p.toFixed(4))
+  // play only while the hero is on screen (saves battery and CPU)
+  const v = video.value
+  if (v) {
+    const visible = r.bottom > 0 && r.top < innerHeight
+    if (visible && v.paused && !reducedMotion) void v.play().catch(() => {})
+    else if (!visible && !v.paused) v.pause()
+  }
+}
+const onScroll = () => { if (frame === 0) frame = requestAnimationFrame(measure) }
+const onPointer = (e) => {
+  stageEl.value?.style.setProperty('--mx', ((e.clientX / innerWidth) * 2 - 1).toFixed(3))
+  stageEl.value?.style.setProperty('--my', ((e.clientY / innerHeight) * 2 - 1).toFixed(3))
+}
+let reducedMotion = false
+
+function goStage(i) {
+  const el = scroller.value
+  if (el === undefined) return
+  const span = el.offsetHeight - innerHeight
+  const top = el.getBoundingClientRect().top + scrollY + span * ((i + 0.5) / 4)
+  scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' })
+}
+
+function stageClass(i) {
+  return i === stage.value ? 'is-on' : i < stage.value ? 'is-past' : 'is-next'
+}
+
+onMount(() => {
+  reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reducedMotion) video.value?.pause()
+  addEventListener('scroll', onScroll, { passive: true })
+  addEventListener('resize', onScroll, { passive: true })
+  addEventListener('pointermove', onPointer, { passive: true })
+  measure()
+})
+onDestroy(() => {
+  removeEventListener('scroll', onScroll)
+  removeEventListener('resize', onScroll)
+  removeEventListener('pointermove', onPointer)
+  if (frame !== 0) cancelAnimationFrame(frame)
+})
+
+// ---------------------------------------------------------------- live demo (= the first code tab)
+const count = state(0)
+const step = state(1)
+const doubled = computed(() => count.value * 2)
+function add() {
+  count.value += Number(step.value)
+}
+function reset() {
+  count.value = 0
+}
+const tab = state(0)
+function pick(i) {
+  tab.value = i
+}
+
+const copied = state(false)
+async function copyCmd() {
+  try {
+    await navigator.clipboard.writeText('npm create axelon@latest')
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1600)
+  } catch { /* clipboard blocked */ }
+}
+
+const FEATURE_META = [
+  ['layers', '/docs/rendering/modes'], ['bolt', '/docs/reactivity/state'], ['route', '/docs/routing/pages'],
+  ['shield', '/docs/server/security'], ['server', '/docs/data/api-routes'], ['image', '/docs/media/image'],
+  ['brush', '/docs/styling/axl-css'], ['pulse', '/docs/data/pulse'], ['laptop', '/docs/platforms/desktop'],
+]
+const features = h.features.map((f, i) => ({ title: f[0], text: f[1], icon: FEATURE_META[i][0], href: href(FEATURE_META[i][1]) }))
+const MARQUEE = ['Build', 'Scale', 'Innovate', 'SSR', 'SSG', 'Signals', 'Routing', 'API', 'WebSocket', 'Pulse', 'Video', 'Android', 'iOS', 'Desktop', 'Security', 'Axelon CSS']
+MARQUEE.push(...MARQUEE)
+const PLATFORMS = [
+  { icon: 'globe', name: 'Web', sub: 'SSR · SSG · CSR', to: '/docs/rendering/modes' },
+  { icon: 'phone', name: 'Android', sub: 'Capacitor', to: '/docs/platforms/mobile' },
+  { icon: 'tablet', name: 'iOS', sub: 'Capacitor', to: '/docs/platforms/mobile' },
+  { icon: 'window', name: 'Windows', sub: 'Tauri · Electron', to: '/docs/platforms/desktop' },
+  { icon: 'laptop', name: 'macOS', sub: 'Tauri · Electron', to: '/docs/platforms/desktop' },
+  { icon: 'terminal', name: 'Linux', sub: 'Tauri · Electron', to: '/docs/platforms/desktop' },
+]
+</script>
+
+<template>
+  <section class="hx" ref="scroller" aria-label="Axelon">
+    <div class="hx-stage" ref="stageEl" :data-stage="stage.value">
+      <div class="hx-frame">
+        <h1 class="sr-only">{{ m.meta.title }}</h1>
+        <video ref="video" class="hx-video" autoplay muted loop playsinline preload="auto" poster="/hero/axelon-f1-poster.jpg" aria-hidden="true">
+          <source src="/hero/axelon-f1-720.mp4" type="video/mp4" media="(max-width: 860px)" />
+          <source src="/hero/axelon-f1-1080.mp4" type="video/mp4" />
+        </video>
+        <i class="hx-shade" aria-hidden="true"></i>
+        <i class="hx-lines" aria-hidden="true"></i>
+
+        <div class="hx-words" aria-hidden="true">
+          <for each="s, i in h.stages" key="s.word"><span :class="'hx-word ' + stageClass(i)">{{ s.word }}</span></for>
+        </div>
+
+        <div class="hx-top">
+          <a :href="href('/docs/data/pulse')" class="hx-pill"><b>{{ h.badge }}</b>{{ h.badgeText }}<Icon name="arrow-right" :size="14" /></a>
+          <span class="hx-tag">Build. Scale. Innovate.</span>
+        </div>
+
+        <div class="hx-left">
+          <div class="hx-texts">
+            <for each="s, i in h.stages" key="s.word">
+              <div :class="'hx-t ' + stageClass(i)" :aria-hidden="i !== stage.value">
+                <p class="hx-kicker"><span class="dot"></span>{{ s.kicker }}</p>
+                <h2 class="hx-title">{{ s.script }} <em>{{ s.sub }}</em></h2>
+                <p class="hx-text">{{ s.text }}</p>
+              </div>
+            </for>
+          </div>
+          <div class="hx-ctas">
+            <a :href="href('/docs/installation')" class="btn btn-red">{{ h.cta }}<Icon name="arrow-right" :size="16" /></a>
+            <div class="cmd glass">
+              <span><span class="dollar">$ </span>npm create axelon@latest</span>
+              <button type="button" on:click="copyCmd" :aria-label="copied.value ? h.copied : h.copy">
+                <if condition="copied.value"><Icon name="check" :size="16" /><else><Icon name="copy" :size="16" /></else></if>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="hx-hud glass" aria-label="Telemetry">
+          <div class="hud-head"><span class="live"><i></i>LIVE</span><span class="sector">{{ sector.value }}</span></div>
+          <ul class="hud-rows">
+            <for each="t in TELEMETRY" key="t.k">
+              <li><span class="k">{{ t.k }}</span><span class="bar"><i style:width="t.w + '%'"></i></span><span class="v">{{ t.v }}</span></li>
+            </for>
+          </ul>
+          <div class="hud-cards">
+            <for each="s, i in h.stages" key="s.word">
+              <a :href="href(STAGE_LINKS[i])" :class="'hud-card ' + stageClass(i)" :aria-hidden="i !== stage.value" :tabindex="i === stage.value ? 0 : -1">
+                <span class="ic"><Icon :name="STAGE_ICONS[i]" :size="16" /></span>
+                <span class="txt"><strong>{{ s.cardTitle }}</strong><span>{{ s.cardText }}</span></span>
+                <span class="go"><Icon name="arrow-right" :size="14" /></span>
+              </a>
+            </for>
+          </div>
+        </aside>
+
+        <nav class="hx-sectors" :aria-label="h.stage">
+          <for each="s, i in h.stages" key="s.word">
+            <button type="button" :aria-current="i === stage.value ? 'step' : undefined" on:click="goStage(i)">
+              <span class="sn">S{{ i + 1 }}</span><span class="lbl">{{ s.kicker }}</span><span class="track"><i></i></span>
+            </button>
+          </for>
+        </nav>
+        <span class="hx-hint" aria-hidden="true"><i></i>{{ h.scroll }}</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <for each="w, i in MARQUEE" key="i"><span :class="i % 3 === 0 ? 'hot' : ''">{{ w }}</span></for>
+    </div>
+  </div>
+
+  <section class="wrap section-tight reveal" :aria-label="h.showcase.label">
+    <div class="showcase">
+      <div>
+        <div class="tabs" role="tablist">
+          <for each="t, i in props.data.code.tabs" key="t.name">
+            <button type="button" role="tab" :aria-selected="tab.value === i" on:click="pick(i)">{{ t.name }}</button>
+          </for>
+        </div>
+        <for each="t, i in props.data.code.tabs" key="t.name">
+          <pre :hidden="tab.value !== i"><code unsafe:html="t.html"></code></pre>
+        </for>
+      </div>
+      <div class="result">
+        <div class="result-head"><span class="dots"><i></i><i></i><i></i></span><span class="url">localhost:3000</span></div>
+        <div class="result-body">
+          <div class="demo-card">
+            <h3>{{ h.showcase.counter }}</h3>
+            <p class="big" aria-live="polite">{{ count.value }}</p>
+            <p class="sub">{{ h.showcase.doubled }}: {{ doubled.value }}</p>
+            <div class="row">
+              <button type="button" class="btn btn-primary" on:click="add">+{{ step.value }}</button>
+              <select class="btn btn-ghost" bind:value="step.value" :aria-label="h.showcase.stepLabel">
+                <for each="n in [1, 5, 10]" key="n"><option :value="n">{{ n }} {{ h.showcase.step }}</option></for>
+              </select>
+              <button type="button" class="btn btn-ghost" on:click="reset" :aria-label="h.showcase.reset">0</button>
+            </div>
+            <if condition="count.value >= 20"><span class="tag">{{ h.showcase.over }}</span></if>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">{{ h.featuresEyebrow }}</span>
+      <h2>{{ h.featuresTitle }}</h2>
+      <p>{{ h.featuresText }}</p>
+    </div>
+    <div class="features">
+      <for each="f, i in features" key="f.title">
+        <a class="feature spot reveal" :href="f.href" style:--d="i % 3">
+          <span class="fi"><Icon :name="f.icon" :size="20" /></span>
+          <h3>{{ f.title }}</h3>
+          <p>{{ f.text }}</p>
+          <span class="more">{{ h.more }}</span>
+        </a>
+      </for>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <div class="split reveal">
+      <div>
+        <span class="eyebrow">{{ h.syntaxEyebrow }}</span>
+        <h3>{{ h.syntaxTitle }}</h3>
+        <p>{{ h.syntaxText }}</p>
+        <ul class="checks"><for each="c in h.syntaxChecks" key="c"><li><Icon name="check" />{{ c }}</li></for></ul>
+        <p><a :href="href('/docs/syntax/anatomy')" class="more">{{ h.syntaxLink }}</a></p>
+      </div>
+      <div class="mini"><div class="fn">src/routes/page.axl</div><pre><code unsafe:html="props.data.code.syntax"></code></pre></div>
+    </div>
+    <div class="split rev reveal">
+      <div class="mini"><div class="fn">src/routes/blog/[slug]/page.axl</div><pre><code unsafe:html="props.data.code.load"></code></pre></div>
+      <div>
+        <span class="eyebrow">{{ h.dataEyebrow }}</span>
+        <h3>{{ h.dataTitle }}</h3>
+        <p>{{ h.dataText }}</p>
+        <ul class="checks"><for each="c in h.dataChecks" key="c"><li><Icon name="check" />{{ c }}</li></for></ul>
+      </div>
+    </div>
+    <div class="split reveal">
+      <div>
+        <span class="eyebrow">Axelon Pulse</span>
+        <h3>{{ h.pulseTitle }}</h3>
+        <p>{{ h.pulseText }}</p>
+        <ul class="checks"><for each="c in h.pulseChecks" key="c"><li><Icon name="check" />{{ c }}</li></for></ul>
+      </div>
+      <div class="mini"><div class="fn">src/lib/api.ts</div><pre><code unsafe:html="props.data.code.pulse"></code></pre></div>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">{{ h.statsEyebrow }}</span>
+      <h2>{{ h.statsTitle }}</h2>
+      <p>{{ h.statsText }}</p>
+    </div>
+    <div class="stats">
+      <for each="s, i in h.stats" key="s[0]"><div class="stat glass-soft spot reveal" style:--d="i"><div class="n" :data-count="s[0]">{{ s[0] }}</div><p class="l">{{ s[1] }}</p></div></for>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <div class="section-head reveal">
+      <span class="eyebrow">{{ h.platformsEyebrow }}</span>
+      <h2>{{ h.platformsTitle }}</h2>
+      <p>{{ h.platformsText }}</p>
+    </div>
+    <div class="platforms">
+      <for each="p, i in PLATFORMS" key="p.name"><a class="platform glass-soft spot reveal" style:--d="i" :href="href(p.to)"><Icon :name="p.icon" :size="28" /><span>{{ p.name }}</span><small>{{ p.sub }}</small></a></for>
+    </div>
+
+    <div class="cta-band reveal">
+      <span class="cta-logo"><Logo :size="64" /></span>
+      <p class="tagline">Build. Scale. Innovate.</p>
+      <h2>{{ h.ctaTitle }}</h2>
+      <p>{{ h.ctaText }}</p>
+      <div class="ctas">
+        <a :href="href('/docs/tutorial')" class="btn btn-primary">{{ h.ctaTutorial }}<Icon name="arrow-right" :size="16" /></a>
+        <a :href="href('/docs')" class="btn btn-ghost">{{ h.docs }}</a>
+      </div>
+    </div>
+  </section>
+</template>

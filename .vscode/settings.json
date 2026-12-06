@@ -1,0 +1,11 @@
+{
+  "[axl]": {
+    "editor.defaultFormatter": "axelon.axl",
+    "editor.formatOnSave": true
+  },
+  "workbench.editor.customLabels.patterns": {
+    "**/src/routes/page.axl": "/ · page",
+    "**/src/routes/**/page.axl": "${dirname(1)}/${dirname} · page",
+    "**/src/routes/**/_layout.axl": "${dirname} · layout"
+  }
+}

@@ -1,0 +1,54 @@
+<script>
+import { onMount } from '@axelon/core'
+import SiteHeader from '../components/SiteHeader.axl'
+import SiteFooter from '../components/SiteFooter.axl'
+import SearchDialog from '../components/SearchDialog.axl'
+import LiveBackground from '../components/LiveBackground.axl'
+import { useI18n } from '../i18n.js'
+import { startMotion } from '../lib/motion.js'
+
+const { m } = useI18n()
+
+// Copy buttons and code tabs live inside server-rendered Markdown, so they are handled with one delegated listener.
+async function copy(button) {
+  const source = button.closest('[data-copy-root]')?.getAttribute('data-copy-text') ?? button.closest('figure')?.querySelector('pre')?.innerText ?? ''
+  try {
+    await navigator.clipboard.writeText(source.replace(/\n$/, ''))
+    button.classList.add('done')
+    const label = button.querySelector('span')
+    if (label) label.textContent = m.docs.copied
+    setTimeout(() => { button.classList.remove('done'); if (label) label.textContent = m.docs.copy }, 1600)
+  } catch { /* clipboard blocked */ }
+}
+
+function selectTab(tab) {
+  const group = tab.closest('[data-tabs]')
+  if (group === null) return
+  const k = tab.getAttribute('data-tab')
+  for (const t of group.querySelectorAll('[data-tab]')) t.setAttribute('aria-selected', String(t === tab))
+  for (const p of group.querySelectorAll('[data-panel]')) p.hidden = p.getAttribute('data-panel') !== k
+}
+
+onMount(() => {
+  startMotion()
+  const w = window
+  if (w.__axelonDocs) return
+  w.__axelonDocs = true
+  document.addEventListener('click', e => {
+    const el = e.target instanceof Element ? e.target : null
+    const btn = el?.closest('[data-copy]')
+    if (btn) { void copy(btn); return }
+    const tab = el?.closest('[data-tab]')
+    if (tab) selectTab(tab)
+  })
+})
+</script>
+
+<template>
+  <LiveBackground />
+  <a class="skip" href="#content">{{ m.header.skip }}</a>
+  <SiteHeader />
+  <div id="content"><slot /></div>
+  <SiteFooter />
+  <SearchDialog />
+</template>

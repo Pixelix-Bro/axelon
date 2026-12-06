@@ -1,0 +1,39 @@
+<script>
+import { useI18n, LOCALES, LOCALE_NAMES } from '../i18n.js'
+import Logo from './Logo.axl'
+
+const { locale, m, href } = useI18n()
+const L = m.footer.links
+const COLS = [
+  { title: m.footer.start, links: [[L.intro, '/docs'], [L.install, '/docs/installation'], [L.structure, '/docs/project-structure'], [L.tutorial, '/docs/tutorial']] },
+  { title: m.footer.basics, links: [[L.syntax, '/docs/syntax/anatomy'], [L.components, '/docs/components/basics'], [L.reactivity, '/docs/reactivity/state'], [L.routing, '/docs/routing/pages']] },
+  { title: m.footer.server, links: [[L.data, '/docs/data/load'], [L.api, '/docs/data/api-routes'], [L.auth, '/docs/server/auth'], [L.security, '/docs/server/security']] },
+  { title: m.footer.reference, links: [[L.cli, '/docs/reference/cli'], [L.config, '/docs/reference/config'], [L.apiRef, '/docs/reference/api'], [L.errors, '/docs/reference/errors']] },
+]
+const LANGS = LOCALES.map(l => ({ code: l, name: LOCALE_NAMES[l], to: l === 'uz' ? '/' : `/${l}` }))
+</script>
+
+<template>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="cols">
+        <div class="about">
+          <a :href="href('/')" class="brand"><Logo :size="24" />Axelon</a>
+          <p>{{ m.footer.about }}</p>
+          <p class="langs"><for each="l in LANGS" key="l.code"><a :href="l.to" :aria-current="l.code === locale ? 'true' : undefined" :hreflang="l.code">{{ l.name }}</a></for></p>
+        </div>
+        <for each="col in COLS" key="col.title">
+          <div>
+            <h3>{{ col.title }}</h3>
+            <ul><for each="l in col.links" key="l[1]"><li><a :href="href(l[1])">{{ l[0] }}</a></li></for></ul>
+          </div>
+        </for>
+      </div>
+      <div class="legal">
+        <span>MIT · Axelon 0.1.0 (experimental)</span>
+        <span class="tagline">Build. Scale. Innovate.</span>
+        <span>{{ m.footer.madeWith }}</span>
+      </div>
+    </div>
+  </footer>
+</template>
