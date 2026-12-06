@@ -1,5 +1,5 @@
 <script>
-import { state, onMount, onDestroy } from '@axelon/core'
+import { state, onMount, onDestroy, navigate } from '@axelon/core'
 import { useI18n, LOCALES, LOCALE_NAMES, localeHref, splitPath } from '../i18n.js'
 import Icon from './Icon.axl'
 import Logo from './Logo.axl'
@@ -44,11 +44,10 @@ function toggleMenu() {
   menu.value = !menu.value
 }
 
-// switching language loads the same page in the other language (a full load: every text on the page changes)
 function changeLanguage(e) {
   const next = (e.target).value
   try { localStorage.setItem('lang', next) } catch { /* private mode */ }
-  location.assign(localeHref(next, splitPath(location.pathname).path) + location.hash)
+  void navigate(localeHref(next, splitPath(location.pathname).path) + location.hash)
 }
 
 function measureHero() {
@@ -58,7 +57,6 @@ function measureHero() {
 
 const sync = () => {
   const parts = splitPath(location.pathname)
-  if (parts.locale !== locale) { location.reload(); return }
   path.value = parts.path
   document.documentElement.dataset['page'] = parts.path.startsWith('/docs') ? 'docs' : 'home'
   menu.value = false
