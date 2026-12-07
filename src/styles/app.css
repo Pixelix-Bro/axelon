@@ -3200,7 +3200,6 @@ figure.code,
   box-shadow: 0 20px 50px -34px rgba(255, 45, 32, 0.45);
 }
 
-
-html::-webkit-scrollbar{
+html::-webkit-scrollbar {
   display: none;
 }
